@@ -82,7 +82,8 @@ def _entries(z: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
         raise UnsafeArchive(f"too many entries ({len(infos)})")
     seen = set()
     for info in infos:
-        if info.is_dir():
+        # Python <= 3.10 raises IndexError from is_dir() on an empty name
+        if info.filename.endswith("/"):
             raise UnsafeArchive(f"directory entry {info.filename!r}")
         name = check_name(info.filename)
         if name in seen:
