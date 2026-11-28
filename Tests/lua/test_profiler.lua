@@ -1,3 +1,4 @@
+local realGc = collectgarbage      -- the mock replaces the global
 local H = dofile("Tests/harness.lua")
 local Mock = H.Mock
 
@@ -14,6 +15,21 @@ local function Frames()
 end
 
 return function(t)
+  t.case("an internal fault is contained: no error popups, recording stops after three", function()
+    local E = boot()
+    E.Core.Record()
+    Mock.run(3, 60)
+    t.eq(E.Profiler.faults, 0, "faults during a clean run: " .. tostring(E.Profiler.lastFault))
+    local s = E.Core.session
+    s.spikes = nil                       -- break something the frame step needs
+    local before = #Mock.chat
+    Mock.run(1, 60)
+    t.ok(E.Profiler.faults >= 3)
+    t.eq(E.Profiler.state, "idle")
+    t.ok(#Mock.chat > before, "no message about the stop")
+    t.eq(Mock.lastError, nil, "the fault reached the error handler")
+  end)
+
   t.case("recording fills the series once per second", function()
     local E = boot()
     E.Core.Record()
@@ -267,5 +283,35 @@ return function(t)
     E.Core.Record()
     local name = E.Core.session.meta.name
     t.ok(name:find("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d:%d%d$"), name)
+  end)
+
+  t.case("monitor mode allocates little: bounded growth per minute", function()
+    local E = boot()
+    E.Core.Record()
+    Mock.run(5, 60)
+    realGc("collect"); realGc("stop")
+    local before = realGc("count")
+    for i = 1, 3600 do Mock.now = Mock.now + 1 / 60; E.Profiler.OnUpdate(1 / 60) end
+    local grown = realGc("count") - before
+    realGc("restart")
+    -- the series stores one row of numbers per second; nothing is created per frame
+    t.ok(grown < 100, "grew " .. grown .. " KB in a simulated minute")
+  end)
+
+  t.case("the per-frame handler creates no tables when nothing happens", function()
+    local E = boot()
+    E.Core.Record()
+    Mock.run(3, 60)
+    -- start just after a second boundary so the next 50 frames cannot cross another
+    local rows = E.Core.session.series:count()
+    while E.Core.session.series:count() == rows do Mock.now = Mock.now + 1 / 60; E.Profiler.OnUpdate(1 / 60) end
+    if jit then jit.off() end          -- trace compilation itself allocates; measure the interpreter
+    realGc("collect"); realGc("stop")
+    local before = realGc("count")
+    for i = 1, 50 do Mock.now = Mock.now + 1 / 60; E.Profiler.OnUpdate(1 / 60) end
+    local grown = realGc("count") - before
+    realGc("restart")
+    if jit then jit.on() end
+    t.ok(grown < 0.5, "frame step allocated " .. grown .. " KB")
   end)
 end

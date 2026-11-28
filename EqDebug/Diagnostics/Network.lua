@@ -59,7 +59,8 @@ function State:read(now, latency, bwIn, bwOut)
     self.bwOutSum = self.bwOutSum + bwOut
     self.bwN = self.bwN + 1
   end
-  if latency == nil then return false end
+  -- the client reports 0 until it has measured once; that is "not measured"
+  if latency == nil or latency <= 0 then return false end
   if latency == self.lastValue and self.n > 0 then return false end
   self.lastValue = latency
   self.lastChange = now

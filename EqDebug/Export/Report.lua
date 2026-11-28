@@ -139,7 +139,7 @@ function Report.Build(s, m, wall)
       cpuMsPerSec = Num(f.cpuRate, 3), callsPerSec = Num(f.callRate, 1), allocKB = Num(f.alloc, 1) }
   end
   table.sort(frames, function(a, b) return (a.cpuMs or 0) > (b.cpuMs or 0) end)
-  for i = 151, getn(frames) do frames[i] = nil end
+  E.Util.truncate(frames, 150)
   r.frames = frames
 
   local events = {}
@@ -148,7 +148,7 @@ function Report.Build(s, m, wall)
       cpuMsPerSec = Num(e.cpuRate, 3), firesPerSec = Num(e.fireRate, 1), listeners = e.listeners, allocKB = Num(e.alloc, 1) }
   end
   table.sort(events, function(a, b) return (a.fires or 0) > (b.fires or 0) end)
-  for i = 101, getn(events) do events[i] = nil end
+  E.Util.truncate(events, 100)
   r.events = events
 
   local funcs = {}
@@ -157,7 +157,7 @@ function Report.Build(s, m, wall)
       calls = f.calls, cpuMsPerSec = Num(f.cpuRate, 3), callsPerSec = Num(f.callRate, 1) }
   end
   table.sort(funcs, function(a, b) return (a.cpuExclusiveMs or 0) > (b.cpuExclusiveMs or 0) end)
-  for i = 151, getn(funcs) do funcs[i] = nil end
+  E.Util.truncate(funcs, 150)
   r.functions = funcs
 
   r.fps = SeriesRows(s)

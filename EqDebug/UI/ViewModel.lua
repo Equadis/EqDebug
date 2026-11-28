@@ -178,7 +178,7 @@ function VM.Sources(rows, limit)
     if a.n ~= b.n then return a.n > b.n end
     return a.name < b.name
   end)
-  for i = (limit or 18) + 1, getn(list) do list[i] = nil end
+  U.truncate(list, limit or 18)
   return list
 end
 

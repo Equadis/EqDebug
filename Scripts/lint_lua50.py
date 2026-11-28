@@ -38,6 +38,8 @@ CODE_RULES = [
     (re.compile(r":(SetShown|SetColorTexture|SetColorFill|SetWordWrap|SetMaxLines|SetNonSpaceWrap)\s*\("), "method not present in 1.12"),
     (re.compile(r"\bhooksecurefunc\b|\bC_Timer\b"), "not present in 1.12"),
     (re.compile(r"\bunpack\s*\(\s*arg\s*\)"), "arg is the command line under LuaJIT; use fixed parameters"),
+    (re.compile(r"getn\s*\([^)]*\)\s*do\s+[\w.]+\[\w+\]\s*=\s*nil"),
+     "trimming an array with = nil leaves table.getn stale on Lua 5.0; use Util.truncate"),
 ]
 
 # Files that may use ClassicAPI-only calls because they are guarded by Compat.caps.
@@ -139,6 +141,31 @@ def compile_check(path: Path):
     return ""
 
 
+UPVALUE_LIMIT = 32          # Lua 5.0's LUAI_MAXUPVALUES (ClassicAPI raises it; a stock client does not)
+_PROTO = re.compile(r"^-- BYTECODE -- (.*)$", re.M)
+_UP = re.compile(r"^\d+\s+(?:UGET|USETV|USETS|USETN|USETP)\s+(?:\d+\s+)?(\d+)", re.M)
+
+
+def upvalue_check(path: Path):
+    """Functions that use more upvalues than a stock 1.12 client allows."""
+    try:
+        r = subprocess.run(["luajit", "-bl", str(path)], capture_output=True, text=True)
+    except FileNotFoundError:
+        return []
+    out = []
+    parts = _PROTO.split(r.stdout)
+    # split() with a capture group alternates: [pre, header, body, header, body, ...]
+    for i in range(1, len(parts) - 1, 2):
+        header, body = parts[i], parts[i + 1]
+        idx = [int(m.group(1)) for m in _UP.finditer(body)]
+        # UGET D = upvalue index; USETx A D = upvalue index in the first operand
+        used = {int(m.group(1)) for m in re.finditer(r"^\d+\s+UGET\s+\d+\s+(\d+)", body, re.M)}
+        used |= {int(m.group(1)) for m in re.finditer(r"^\d+\s+USET[VSNP]\s+(\d+)", body, re.M)}
+        if len(used) > UPVALUE_LIMIT:
+            out.append((header.strip(), len(used)))
+    return out
+
+
 def addon_files():
     return sorted((ROOT / "EqDebug").rglob("*.lua"))
 
@@ -152,6 +179,8 @@ def run(paths):
         syntax = compile_check(path)
         if syntax:
             found.append((0, "syntax: " + syntax))
+        for header, n in upvalue_check(path):
+            found.append((0, f"function {header} uses {n} upvalues; Lua 5.0 allows {UPVALUE_LIMIT}"))
         for ln, msg in sorted(set(found)):
             print(f"EqDebug/{rel}:{ln}: {msg}")
             total += 1
@@ -165,6 +194,7 @@ def self_test():
         ("local x = select(1, a)", True), ("s:sub(1, 2)", True), ("local a = string.sub(s, 1, 2)", False),
         ("frame:SetSize(1, 2)", True), ("local m = math.huge", True), ("--[[ # % ... ]] local a = 1", False),
         ("local s = [[ # % ]]", False), ("f:SetShown(true)", True), ("local x = a .. b .. c", False),
+        ("for i = 6, getn(out) do out[i] = nil end", True), ("for i = 1, n do a[i] = nil end", False),
     ]
     bad = 0
     for src, expect in cases:

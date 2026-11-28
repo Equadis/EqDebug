@@ -164,7 +164,7 @@ local function FillEvidence(s, inc, now, dtMs, gcThisFrame)
   if E.Deep and P.mode == "deep" then inc.events = E.Deep.RecentEvents() end
 end
 
-function P.OnUpdate(elapsed)
+local function Step(elapsed)
   local s = P.session
   if not s or P.state ~= "recording" then return end
   local t0 = nil
@@ -225,6 +225,28 @@ function P.OnUpdate(elapsed)
       s.overhead.secondMs = s.overhead.secondMs + d
     end
   end
+end
+
+-- A bug in EqDebug must not turn into an error popup every frame. The step runs
+-- under pcall; after three faults recording stops with one message.
+P.faults = 0
+P.lastFault = nil
+
+function P.Fault(err)
+  P.faults = P.faults + 1
+  P.lastFault = tostring(err)
+  if P.faults == 3 then
+    if E.Core and E.Core.Print then
+      E.Core.Print("Recording stopped after repeated internal errors. Last: " .. string.sub(P.lastFault, 1, 200))
+    end
+    P.state = "idle"
+    if P.driver then P.driver:Hide() end
+  end
+end
+
+function P.OnUpdate(elapsed)
+  local ok, err = pcall(Step, elapsed)
+  if not ok then P.Fault(err) end
 end
 
 -- a collection was seen between two frames (or the user forced one)
@@ -290,7 +312,7 @@ function P.TickCulprits()
     end
   end
   table.sort(out, function(x, y) return x.ms > y.ms end)
-  for i = 6, getn(out) do out[i] = nil end
+  U.truncate(out, 5)
   if getn(out) == 0 then return nil end
   return out
 end

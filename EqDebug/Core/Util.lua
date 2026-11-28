@@ -213,7 +213,7 @@ end
 function Ring:toArray(out)
   out = out or {}
   for i = 1, self.n do out[i] = self:get(i) end
-  for i = self.n + 1, getn(out) do out[i] = nil end
+  U.truncate(out, self.n)
   return out
 end
 
@@ -262,6 +262,14 @@ function U.addonFromText(s)
 end
 
 -- [[ table helpers ]]
+
+-- Cut an array down to n items. Lua 5.0 keeps a table's length apart from its
+-- keys, so setting the tail to nil leaves table.getn too large; table.remove
+-- keeps it right on every client.
+function U.truncate(t, n)
+  while getn(t) > n do table.remove(t) end
+  return t
+end
 
 function U.wipe(t)
   for k in pairs(t) do t[k] = nil end

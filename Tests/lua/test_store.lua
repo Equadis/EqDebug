@@ -175,4 +175,20 @@ return function(t)
     t.ok(EqDebugDB.sessions[1].series.n >= 20)
     t.ok(EqDebugDB.sessions[1].diag.summary)
   end)
+
+  t.case("truncate keeps table length right (Lua 5.0 stores it apart from the keys)", function()
+    local E = Fx.load()
+    local list = { 1, 2, 3, 4, 5, 6, 7 }
+    E.Util.truncate(list, 3)
+    t.eq(table.getn(list), 3)
+    t.eq(list[4], nil)
+    E.Util.truncate(list, 10)
+    t.eq(table.getn(list), 3)
+    local r = E.Util.Ring.new(4)
+    for i = 1, 6 do r:push(i) end
+    local out = { 9, 9, 9, 9, 9, 9 }
+    r:toArray(out)
+    t.eq(table.getn(out), 4)
+    t.eq(out[1], 3)
+  end)
 end

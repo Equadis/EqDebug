@@ -80,7 +80,7 @@ local function Top(map, n, weight)
   local arr = {}
   for k, v in pairs(map) do arr[getn(arr) + 1] = v end
   table.sort(arr, function(a, b) return weight(a) > weight(b) end)
-  for i = n + 1, getn(arr) do arr[i] = nil end
+  U.truncate(arr, n)
   return arr
 end
 

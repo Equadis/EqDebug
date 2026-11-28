@@ -158,7 +158,7 @@ local function Top3(s, valueOf)
     if v and v > 0 and a.name ~= "EqDebug" then list[getn(list) + 1] = { a = a, v = v } end
   end
   table.sort(list, function(x, y) return x.v > y.v end)
-  for i = 4, getn(list) do list[i] = nil end
+  U.truncate(list, 3)
   return list
 end
 
