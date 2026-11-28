@@ -24,12 +24,13 @@ profiler. The file headers in the files below say which method they carry.
 | `Profiler/Profiler.lua` | brues-code `core.lua` | The once-a-second sampler; per-addon memory and CPU deltas where a drop in a cumulative counter means a reset; garbage collection detection from a changed `gcinfo()` threshold; the rule that a window with a collection holds the previous allocation rate. |
 | `Profiler/Deep.lua` | brues-code `track.lua` | Frame scan with `EnumerateFrames`, per-frame CPU and call deltas, intrinsic PRECALL/POSTCALL hooks around OnUpdate and OnEvent that measure allocation per script, an event capture frame, the rule that hooks stay installed until reload. |
 | `Profiler/Deep.lua` (global scan) | brues-code `tabs/globals.lua` | Walking `_G` and `string`, `table`, `math`, `C_*` for functions, `GetFunctionCPUUsage` per function, ownership through `_classicapi_GcTagOf`, detection of replaced ClassicAPI functions. |
-| `UI/Widget.lua` | brues-code `widget.lua`, shagu `pfDebug.lua` | The compact widget, the allocation peak bar that drains, the draggable frame. |
-| `Compatibility/Compat.lua` (`/fstack` annotation) | brues-code `fstack.lua` | Adds owner, CPU and allocation lines to the ClassicAPI frame stack tooltip. |
-| `Profiler/Frames.lua` | shagu `analyzer.lua` | Frame discovery and frame inspection for installs without ClassicAPI's `EnumerateFrames`. |
+| `UI/Widget.lua` | brues-code `widget.lua`, shagu `pfDebug.lua` | The idea and shape of the compact draggable widget with a tooltip. The draining allocation peak bar was **not** kept. |
+| `Compatibility/Compat.lua`, `Profiler/Deep.lua` (`AnnotateTooltip`) | brues-code `fstack.lua` | Adds owner, CPU and allocation lines to the ClassicAPI frame stack tooltip, installed only when `ClassicAPI_DebugTools` is loaded. |
+| `Profiler/Deep.lua` (`Inspect`, `Highlight`) | shagu `analyzer.lua` | The idea of looking at one frame by name. No code was copied. |
 
 The upstream user interface (`window.lua`, `pfDebug.xml`, `tabs/*.lua`,
-`analyzer.lua`) was replaced, not ported.
+`analyzer.lua`) was replaced, not ported. shagu's handler-replacing analyzer
+was deliberately **not** carried over (see `Docs/UPSTREAM_AUDIT.md`).
 
 ## ClassicAPI (brues-code)  -  GPL-3.0
 
