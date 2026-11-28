@@ -253,7 +253,9 @@ local function SpikeRows(s, m, cfg)
       Add(m, {
         id = "spiker:" .. name, category = "spikes", source = name, scope = E.CpuAnalysis.kindOf(name),
         issue = string.format("Among the top CPU users in %d of %d spikes", rec.count, n),
-        severity = share >= 50 and 2 or 1, confidence = conf,
+        severity = (rec.count >= 3 and share >= 50 and rec.ms / rec.count >= 10) and 2
+          or ((share >= 25 and rec.ms / rec.count >= 5) and 1 or 0),
+        confidence = conf,
         score = math.min(100, share * 0.6 + math.min(40, rec.ms / rec.count / 2)), impact = rec.count, impactText = rec.count .. " spikes",
         evidence = {
           string.format("Present in %.0f%% of recorded incidents", share),

@@ -23,7 +23,7 @@ function M.defaults()
     highMemoryKB = 20480,    -- "high but stable" threshold for one addon
     churnModerate = 200,     -- KB/s allocated
     churnHigh = 1000,
-    gcFrequent = 20,         -- seconds between collections that is "frequent"
+    gcFrequent = 5,          -- median seconds between collections that is "frequent"
   }
 end
 

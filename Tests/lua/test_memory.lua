@@ -77,8 +77,8 @@ return function(t)
   t.case("frequent collections are flagged", function()
     local E = Fx.load()
     local gcs = {}
-    for i = 1, 40 do gcs[i] = { t = i * 5, freed = 100, allocSince = 100, interval = 5 } end
-    t.ok(E.MemoryAnalysis.gcSummary(gcs, 200).frequent)
+    for i = 1, 40 do gcs[i] = { t = i * 2, freed = 100, allocSince = 100, interval = 2 } end
+    t.ok(E.MemoryAnalysis.gcSummary(gcs, 80).frequent)
   end)
 
   t.case("churn levels", function()
