@@ -1,0 +1,32 @@
+## Interface: 11200
+## Title: |cff4ea1ffEq|cffffffffDebug
+## Notes: Performance profiler and troubleshooter. Finds FPS spikes, FPS loss, memory leaks, garbage collection churn and Lua errors, and exports a diagnostic report.
+## Author: Equadis
+## Version: 1.0.0
+## OptionalDeps: !!!ClassicAPI, ClassicAPI_DebugTools
+## SavedVariables: EqDebugDB
+
+Compatibility\Compat.lua
+Core\Util.lua
+Core\Session.lua
+Storage\Series.lua
+Diagnostics\Spikes.lua
+Diagnostics\Memory.lua
+Diagnostics\Cpu.lua
+Diagnostics\Network.lua
+Diagnostics\Errors.lua
+Storage\Store.lua
+Diagnostics\Model.lua
+Diagnostics\Compare.lua
+Export\Report.lua
+Profiler\Profiler.lua
+Profiler\Deep.lua
+Profiler\Messages.lua
+UI\ViewModel.lua
+UI\GraphData.lua
+UI\Theme.lua
+UI\Widgets.lua
+UI\Graph.lua
+UI\Main.lua
+UI\Widget.lua
+Core\Core.lua
