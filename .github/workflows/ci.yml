@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lua:
+    name: Lua tests and 1.12 compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit
+      - name: Lint for Lua 5.0 / Vanilla 1.12 (the suite runs on 5.1, so this is the real compatibility gate)
+        run: |
+          python Scripts/lint_lua50.py --self-test
+          python Scripts/lint_lua50.py
+      - name: Test suite on the mocked client
+        run: luajit Tests/run.lua
+      - name: Synthetic logic benchmark (informational, not an FPS measurement)
+        run: luajit Scripts/bench.lua
+
+  exporter:
+    name: Exporter tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install LuaJIT (cross-language tests need it)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y luajit
+      - name: Install test dependencies
+        run: python -m pip install pytest
+      - name: Exporter, packaging and cross-language tests
+        working-directory: Exporter
+        run: python -m pytest tests -q
+
+  package:
+    name: Package
+    needs: [lua, exporter]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build both archives and check they are reproducible
+        run: python Scripts/package.py --out dist --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eqdebug-packages
+          path: |
+            dist/EqDebug.zip
+            dist/EqDebug-Exporter.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  # A draft release is created only for a pushed version tag and is never
+  # published by this workflow: a person reviews it and presses Publish.
+  release-draft:
+    name: Draft release (tags only)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: eqdebug-packages
+          path: dist
+      - name: Create a DRAFT release with the artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/EqDebug.zip dist/EqDebug-Exporter.zip dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --draft --title "EqDebug $GITHUB_REF_NAME" \
+            --notes "Draft. Review before publishing. See CHANGELOG.md."
