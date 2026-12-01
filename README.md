@@ -26,6 +26,11 @@ EqDebug is built on [shagu/pfDebug](https://github.com/shagu/pfDebug) and
    `EqDebug`, so you end up with `Interface/AddOns/EqDebug/EqDebug.toc`.
 3. Start the game. Type `/eqd`.
 
+The repository root is the addon, so `EqDebug.toc` is at the top of a clone or a "Download ZIP" too: a
+GitHub-based addon manager (EqUpdater and others) that unpacks the repository into `AddOns/EqDebug` gets a
+working install. The extra folders (`Docs`, `Tests`, `Scripts`, `Exporter`) are ignored by the game. The release
+archive carries only the files the addon needs. Do not unpack a clone into `AddOns/EqDebug/EqDebug/`.
+
 For per-addon CPU and memory, install [ClassicAPI](https://github.com/brues-code/ClassicAPI)
 (see [ClassicAPI](#classicapi)). Without it EqDebug still works in Monitor mode.
 
@@ -187,7 +192,8 @@ and the measured overhead of each mode.
 ## Development
 
 ```text
-EqDebug/        the addon (Compatibility, Core, Profiler, Diagnostics, Storage, Export, UI, Assets)
+EqDebug.toc     the addon lives at the repository root: this file, plus Compatibility/, Core/,
+                Diagnostics/, Export/, Profiler/, Storage/, UI/, Assets/ and LICENSE.pfDebug
 Exporter/       the standalone exporter (Python 3.9+, no dependencies) and its tests
 Tests/          mocked-client Lua suite and synthetic fixtures
 Scripts/        lint, packaging, benchmark, icon generator

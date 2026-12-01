@@ -7,7 +7,7 @@ file in game and nothing in the suite would say so. This lint reads the addon
 sources, blanks out comments and strings, and fails on anything the target
 client does not have.
 
-    python Scripts/lint_lua50.py            # lint EqDebug/
+    python Scripts/lint_lua50.py            # lint the addon's Lua files
     python Scripts/lint_lua50.py --self-test
 
 Exit status 0 = clean, 1 = findings, 2 = usage error.
@@ -167,13 +167,16 @@ def upvalue_check(path: Path):
 
 
 def addon_files():
-    return sorted((ROOT / "EqDebug").rglob("*.lua"))
+    """The Lua files the addon loads: the TOC is the list, so tests and scripts are never linted."""
+    toc = (ROOT / "EqDebug.toc").read_text(encoding="utf-8")
+    names = [l.strip().replace(chr(92), "/") for l in toc.splitlines() if l.strip() and not l.startswith("#")]
+    return sorted(ROOT / n for n in names if n.endswith(".lua"))
 
 
 def run(paths):
     total = 0
     for path in paths:
-        rel = path.relative_to(ROOT / "EqDebug").as_posix()
+        rel = path.relative_to(ROOT).as_posix()
         src = path.read_text(encoding="utf-8")
         found = lint_source(rel, src)
         syntax = compile_check(path)
@@ -182,7 +185,7 @@ def run(paths):
         for header, n in upvalue_check(path):
             found.append((0, f"function {header} uses {n} upvalues; Lua 5.0 allows {UPVALUE_LIMIT}"))
         for ln, msg in sorted(set(found)):
-            print(f"EqDebug/{rel}:{ln}: {msg}")
+            print(f"{rel}:{ln}: {msg}")
             total += 1
     return total
 

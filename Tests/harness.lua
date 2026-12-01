@@ -14,7 +14,7 @@ local function TocFiles(path)
   return files
 end
 
-H.toc = TocFiles("EqDebug/EqDebug.toc")
+H.toc = TocFiles("EqDebug.toc")
 
 -- opts: classic, profiler, scriptProfile, addons, skip (set of files not to load), db
 function H.boot(opts)
@@ -24,7 +24,7 @@ function H.boot(opts)
   EqDebugDB = opts.db
   for _, f in ipairs(H.toc) do
     if not (opts.skip and opts.skip[f]) then
-      local chunk, err = loadfile("EqDebug/" .. f)
+      local chunk, err = loadfile(f)
       if not chunk then error(err) end
       chunk()
     end
@@ -38,7 +38,7 @@ function H.pure(files)
   Mock.reset({})
   Mock.install()
   for _, f in ipairs(files) do
-    local chunk, err = loadfile("EqDebug/" .. f)
+    local chunk, err = loadfile(f)
     if not chunk then error(err) end
     chunk()
   end
