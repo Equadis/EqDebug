@@ -28,6 +28,13 @@ First release. Built on shagu/pfDebug and brues-code/pfDebug (see THIRD_PARTY_NO
 - Docs: architecture, measurements, report schema, testing, benchmarks, upstream audit, export API
   investigation.
 
+### Fixed
+
+- Installed copy had no `EqDebug.toc` and a nested `EqDebug/EqDebug/`: installers unpack the repository root
+  as the addon, but the addon sat in an `EqDebug/` subfolder. The addon is now at the repository root. `Scripts/package.py` now refuses an archive that has a second top-level folder, a nested
+  `EqDebug/EqDebug/`, any TOC other than `EqDebug/EqDebug.toc`, an `## Interface` other than 11200, a TOC entry
+  that is missing, misspelled or duplicated, or a wrong load order (regression tests in `Exporter/tests/test_package.py`).
+
 ### Known limitations
 
 - Not yet run in a real client. See README "Features that need in-game validation".

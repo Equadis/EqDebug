@@ -12,7 +12,10 @@ Archives are byte-for-byte reproducible: entries are sorted, timestamps and
 permissions are fixed, and nothing depends on the build machine. `--check`
 builds twice and fails if the bytes differ.
 
-Excluded from both: tests, fixtures, caches, version-control data and scripts.
+The repository root IS the addon (EqDebug.toc sits there, so cloning or
+downloading the repository straight into AddOns/EqDebug works). The addon
+archive takes only the TOC, the files it loads, Assets/ and the licence
+notices; Docs/, Tests/, Scripts/, Exporter/ and CI files are never in it.
 """
 from __future__ import annotations
 
@@ -33,7 +36,7 @@ SKIP_SUFFIX = {".pyc", ".pyo", ".part", ".bak", ".orig", ".log"}
 
 
 def addon_version() -> str:
-    toc = (ROOT / "EqDebug" / "EqDebug.toc").read_text(encoding="utf-8")
+    toc = (ROOT / "EqDebug.toc").read_text(encoding="utf-8")
     m = VERSION_RE.search(toc)
     return m.group(1) if m else "0"
 
@@ -65,15 +68,30 @@ def _text(path: Path) -> bytes:
     return data
 
 
+def addon_files() -> list:
+    """(archive path relative to EqDebug/, source path) of exactly the files the
+    game needs: the TOC, every file it loads, the icons and the licence notices.
+    Docs, tests, scripts and the exporter live in the repository root beside the
+    addon and are never shipped inside it."""
+    toc = ROOT / "EqDebug.toc"
+    rels = ["EqDebug.toc", "LICENSE.pfDebug"] + toc_files(toc.read_text(encoding="utf-8"))
+    rels += [p.relative_to(ROOT).as_posix() for p in collect(ROOT / "Assets")]
+    out = {}
+    for rel in rels:
+        src = ROOT / rel
+        if not src.is_file():
+            raise FileNotFoundError(f"EqDebug.toc needs {rel}, which is not in the repository")
+        out[rel] = src
+    out["LICENSE"] = ROOT / "LICENSE"
+    out["THIRD_PARTY_NOTICES.md"] = ROOT / "THIRD_PARTY_NOTICES.md"
+    return sorted(out.items())
+
+
 def build_addon() -> bytes:
     buf = io.BytesIO()
-    base = ROOT / "EqDebug"
     with zipfile.ZipFile(buf, "w") as z:
-        for p in collect(base):
-            _add(z, "EqDebug/" + p.relative_to(base).as_posix(), _text(p))
-        # licence notices travel with the addon
-        _add(z, "EqDebug/LICENSE", _text(ROOT / "LICENSE"))
-        _add(z, "EqDebug/THIRD_PARTY_NOTICES.md", _text(ROOT / "THIRD_PARTY_NOTICES.md"))
+        for rel, src in addon_files():
+            _add(z, f"{ADDON}/{rel}", _text(src))
     return buf.getvalue()
 
 
@@ -128,20 +146,68 @@ def build_exporter() -> bytes:
     return buf.getvalue()
 
 
+ADDON = "EqDebug"
+INTERFACE = "11200"          # WoW 1.12.1
+
+
+def toc_files(toc: str) -> list[str]:
+    """The files a TOC loads, in load order, with / separators."""
+    out = []
+    for line in toc.splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            out.append(line.replace("\\", "/"))
+    return out
+
+
+def check_toc(toc: str, names, prefix: str = "") -> list[str]:
+    """Problems with a TOC against the set of paths it is meant to load.
+
+    `names` are the paths available, relative to the TOC's own folder when
+    `prefix` is empty, or prefixed with `prefix` (an archive's "EqDebug/").
+    """
+    problems = []
+    m = re.search(r"^## Interface:\s*(\S+)", toc, re.M)
+    if not m:
+        problems.append("the TOC has no ## Interface line")
+    elif m.group(1) != INTERFACE:
+        problems.append(f"## Interface must be {INTERFACE} (WoW 1.12.1), found {m.group(1)}")
+    files = toc_files(toc)
+    if not files:
+        problems.append("the TOC lists no files")
+    have = set(names)
+    seen = set()
+    for f in files:
+        if prefix + f not in have:      
+            problems.append(f"the TOC lists {f}, which is not in the package")
+        if f.lower() in seen:
+            problems.append(f"the TOC lists {f} more than once")
+        seen.add(f.lower())
+    # load order: the compatibility shims first, the entry point last
+    if files and files[0] != "Compatibility/Compat.lua":
+        problems.append("Compatibility/Compat.lua must load first")
+    if files and files[-1] != "Core/Core.lua":
+        problems.append("Core/Core.lua must load last")
+    return problems
+
+
 def verify_addon(data: bytes) -> list[str]:
-    """Checks the addon archive is installable as it stands."""
+    """Checks the addon archive is installable as it stands: one top-level
+    EqDebug/ folder, the TOC directly inside it, and nothing nested twice."""
     problems = []
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         names = z.namelist()
         tops = {n.split("/")[0] for n in names}
-        if tops != {"EqDebug"}:
-            problems.append(f"top level must be exactly EqDebug/, found {sorted(tops)}")
-        toc = z.read("EqDebug/EqDebug.toc").decode("utf-8")
-        for line in toc.splitlines():
-            line = line.strip()
-            if line and not line.startswith("#"):
-                if "EqDebug/" + line.replace("\\", "/") not in names:
-                    problems.append(f"the TOC lists {line}, which is not in the archive")
+        if tops != {ADDON}:
+            problems.append(f"top level must be exactly {ADDON}/, found {sorted(tops)}")
+        if any(n.startswith(f"{ADDON}/{ADDON}/") for n in names):
+            problems.append(f"{ADDON}/{ADDON}/ is nested inside {ADDON}/")
+        tocs = [n for n in names if n.lower().endswith(".toc")]
+        if tocs != [f"{ADDON}/{ADDON}.toc"]:
+            problems.append(f"the only TOC must be {ADDON}/{ADDON}.toc, found {tocs}")
+        if f"{ADDON}/{ADDON}.toc" in names:
+            toc = z.read(f"{ADDON}/{ADDON}.toc").decode("utf-8")
+            problems += check_toc(toc, names, prefix=f"{ADDON}/")
         for need in ("EqDebug/LICENSE", "EqDebug/LICENSE.pfDebug", "EqDebug/THIRD_PARTY_NOTICES.md"):
             if need not in names:
                 problems.append(f"missing {need}")

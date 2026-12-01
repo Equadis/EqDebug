@@ -6,7 +6,7 @@ Each icon is a white glyph on transparent black: the interface tints it with
 SetVertexColor, so one file serves every state (normal, hover, selected,
 disabled). Glyphs are drawn at 4x and averaged down, so edges are smooth.
 
-    python Scripts/make_icons.py            # writes EqDebug/Assets/Icons/*.tga
+    python Scripts/make_icons.py            # writes Assets/Icons/*.tga
     python Scripts/make_icons.py --sheet    # also writes Docs/img/icons.png
 
 Needs Pillow at development time only. The generated files are committed, so
@@ -21,7 +21,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "EqDebug" / "Assets" / "Icons"
+OUT = ROOT / "Assets" / "Icons"
 SIZE = 32
 SS = 4                      # supersampling factor
 C = SIZE * SS               # canvas edge
