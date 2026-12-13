@@ -160,6 +160,18 @@ return function(t)
     t.ok(row.cpu >= 15)
   end)
 
+  t.case("monitor mode records per-addon memory and no CPU", function()
+    local E = boot({ classic = true, scriptProfile = true })
+    E.Core.Record()
+    local s = E.Core.session
+    Mock.run(40, 60)
+    t.eq(s.meta.mode, "monitor")
+    t.ok(s.coverage.perAddonMemory)
+    t.no(s.coverage.cpu)
+    t.ok(s.addons.Alpha and s.addons.Alpha.mem and s.addons.Alpha.mem > 0)
+    t.eq(s.addons.Alpha.ring.n, 0)
+  end)
+
   t.case("profile mode without any CPU source reports no CPU at all", function()
     local E = boot({ classic = true, scriptProfile = false })
     E.Core.SetMode("profile")

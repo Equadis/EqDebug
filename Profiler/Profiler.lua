@@ -324,12 +324,14 @@ local function Delta(now, last)
   return now - last
 end
 
-local function SampleAddons(s, dt, fps, haveGc)
+-- memOnly: Monitor mode, which reads per-addon memory and nothing else.
+local function SampleAddons(s, dt, fps, haveGc, memOnly)
   local c = Compat.caps
   RefreshAddonIndex()
   local t = SessionTime()
 
   -- CPU
+  if not memOnly then
   local cpuSum, topN = 0, 0
   local newTop = {}
   if c.cpuTimes then
@@ -383,10 +385,13 @@ local function SampleAddons(s, dt, fps, haveGc)
     s.totals.luaCpuSeconds = s.totals.luaCpuSeconds + dt
     s.latest.cpu = cpuSum
   end
+  end
 
   -- memory, throttled: UpdateAddOnMemoryUsage walks every object in the state
   if c.addonMemory then
     local interval = s.settingsMemoryInterval or 5
+    -- the walk costs a frame or two: Monitor mode, which must not disturb what it measures, takes it rarely
+    if memOnly and interval < 15 then interval = 15 end
     local due = (t - lastMemT >= interval) or (memDueAfterGc and t >= memDueAfterGc and t - lastMemT >= 2)
     if due then
       local sinceLast = t - lastMemT
@@ -458,6 +463,8 @@ function P.Second(s, dt)
   if P.mode ~= "monitor" then
     SampleAddons(s, dt, fps, secGc > 0)
     if s.latest.cpu then cpu = s.latest.cpu end
+  elseif c.addonMemory then
+    SampleAddons(s, dt, fps, secGc > 0, true)
   end
   if P.mode == "deep" and E.Deep then E.Deep.Second(s, dt, now) end
 

@@ -127,7 +127,9 @@ local function Coverage(s, m)
     L[getn(L) + 1] = "The recording is shorter than a minute; most analysis needs several minutes."
   end
   if sec.profile + sec.deep == 0 then
-    L[getn(L) + 1] = "Monitor mode only: per-addon CPU and memory were not collected, so contributors cannot be named."
+    L[getn(L) + 1] = cov.perAddonMemory
+      and "Monitor mode only: per-addon CPU was not collected, so CPU contributors cannot be named. Memory was."
+      or "Monitor mode only: per-addon CPU and memory were not collected, so contributors cannot be named."
   end
   if not cov.cpu and not cov.addonProfiler then
     L[getn(L) + 1] = "No CPU timing was available (needs ClassicAPI and scriptProfile=1, or C_AddOnProfiler)."
